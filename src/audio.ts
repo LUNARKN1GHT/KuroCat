@@ -23,17 +23,23 @@ export type TypingSoundSlot =
   | 'enter'
   | 'enter_up'
   | 'backspace'
+  | 'backspace_up'
   | 'mouse_down0'
   | 'mouse_up0'
   | 'mouse_down1';
 
 const KEY_DOWN_SLOTS: readonly TypingSoundSlot[] = ['k0', 'k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7'];
 const KEY_UP_SLOTS: readonly TypingSoundSlot[] = ['up0', 'up1', 'up2', 'up3'];
-const SWITCH_KEY_DOWN_SLOTS = KEY_DOWN_SLOTS.slice(0, 4);
-const SWITCH_KEY_UP_SLOTS = KEY_UP_SLOTS.slice(0, 2);
+const RECORDED_KEY_DOWN_SLOTS = KEY_DOWN_SLOTS.slice(0, 5);
 const SPECIAL_KEY_SLOTS: readonly TypingSoundSlot[] = [
-  'space0', 'space1', 'space_up',
+  'space0', 'space_up',
   'enter', 'enter_up', 'backspace',
+];
+const DEFAULT_KEY_SLOTS: readonly TypingSoundSlot[] = [
+  ...KEY_DOWN_SLOTS, ...KEY_UP_SLOTS, ...SPECIAL_KEY_SLOTS, 'space1',
+];
+const RECORDED_KEY_SLOTS: readonly TypingSoundSlot[] = [
+  ...RECORDED_KEY_DOWN_SLOTS, 'up0', ...SPECIAL_KEY_SLOTS, 'backspace_up',
 ];
 const MOUSE_SLOTS: readonly TypingSoundSlot[] = ['mouse_down0', 'mouse_up0', 'mouse_down1'];
 const TYPING_SOUND_URLS = import.meta.glob<string>(
@@ -854,11 +860,7 @@ class CatAudio {
       return null;
     }
 
-    const keySlots = [
-      ...(profile === 'default' ? KEY_DOWN_SLOTS : SWITCH_KEY_DOWN_SLOTS),
-      ...(profile === 'default' ? KEY_UP_SLOTS : SWITCH_KEY_UP_SLOTS),
-      ...SPECIAL_KEY_SLOTS,
-    ];
+    const keySlots = profile === 'default' ? DEFAULT_KEY_SLOTS : RECORDED_KEY_SLOTS;
     const previousSlots = this.typingBuffers?.slots;
     const decodeTask: Promise<void> = Promise.resolve().then(async () => {
       if (this.typingDecodePromise !== decodeTask) return;
@@ -985,13 +987,13 @@ class CatAudio {
     try {
       let slot: TypingSoundSlot;
       if (vk === 0x20) {
-        slot = this.spaceIndex++ % 2 === 0 ? 'space0' : 'space1';
+        slot = this.typingSoundProfile === 'default' && this.spaceIndex++ % 2 === 1 ? 'space1' : 'space0';
       } else if (vk === 0x0d || vk === 0x10d) {
         slot = 'enter';
       } else if (vk === 0x08) {
         slot = 'backspace';
       } else {
-        const slots = this.typingSoundProfile === 'default' ? KEY_DOWN_SLOTS : SWITCH_KEY_DOWN_SLOTS;
+        const slots = this.typingSoundProfile === 'default' ? KEY_DOWN_SLOTS : RECORDED_KEY_DOWN_SLOTS;
         slot = slots[this.keyDownIndex++ % slots.length];
       }
       const gain = 0.58 * this.randRange(0.93, 1.05);
@@ -1010,9 +1012,10 @@ class CatAudio {
         slot = 'space_up';
       } else if (vk === 0x0d || vk === 0x10d) {
         slot = 'enter_up';
+      } else if (this.typingSoundProfile !== 'default') {
+        slot = vk === 0x08 ? 'backspace_up' : 'up0';
       } else {
-        const slots = this.typingSoundProfile === 'default' ? KEY_UP_SLOTS : SWITCH_KEY_UP_SLOTS;
-        slot = slots[this.keyUpIndex++ % slots.length];
+        slot = KEY_UP_SLOTS[this.keyUpIndex++ % KEY_UP_SLOTS.length];
       }
       const gain = 0.52 * this.randRange(0.93, 1.05);
       const rate = this.randRange(0.985, 1.015);
